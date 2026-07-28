@@ -8,5 +8,5 @@ dist/
 .ipynb_checkpoints/
 .pytest_cache/
 example/data/*
-example/**/*
+example-test/**/*
 
