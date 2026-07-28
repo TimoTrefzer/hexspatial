@@ -7,7 +7,7 @@ name = "hexspatial"
 version = "0.1.0"
 description = "Hexagonal binning and spatial statistics for spatial transcriptomics data"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.10,<3.13"
 license = { text = "MIT" }
 dependencies = [
     "numpy",
@@ -19,6 +19,7 @@ dependencies = [
     "libpysal",
     "esda",
     "splot",
+    "spatialdata-io",
 ]
 
 [project.optional-dependencies]

@@ -6,13 +6,13 @@ data (SpatialData / geopandas / scanpy / pysal-based).
 ## Installation
 
 ```bash
-pip install git+https://github.com/yourusername/hexspatial.git
+pip install git+https://github.com/TimoTrefzer/hexspatial.git
 ```
 
 For local development:
 
 ```bash
-git clone https://github.com/yourusername/hexspatial.git
+git clone https://github.com/TimoTrefzer/hexspatial.git
 cd hexspatial
 pip install -e ".[dev]"
 ```
