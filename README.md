@@ -6,6 +6,7 @@ data (SpatialData / geopandas / scanpy / pysal-based).
 ## Installation
 
 ```bash
+conda create -n hexspatial python=3.12 pip git
 pip install git+https://github.com/TimoTrefzer/hexspatial.git
 ```
 
@@ -27,7 +28,7 @@ gdf_points = hs.geodf_from_sdata(sdata)
 
 # Build a pseudocell (hex) x gene AnnData object with QC + normalization
 gdf_hex, adata = hs.calc_hex_features(
-    gdf_points, hex_size=50, feature_name="feature_name"
+    gdf_points, hex_size=50, feature_name="feature_name", gene_sets: dict = {}
 )
 
 # Plot a gene's expression across the hex grid
