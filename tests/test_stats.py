@@ -45,3 +45,36 @@ class TestBivariateAutocorrelation:
         assert isinstance(moran_bv, Moran_BV)
         assert isinstance(moran_loc_bv, Moran_Local_BV)
         assert len(gdf_test) == gdf_hex.shape[0]
+
+
+class TestShowOption:
+    def test_local_morans_show_false(self, rng, no_show):
+        import matplotlib.pyplot as plt
+        from matplotlib.figure import Figure
+
+        gdf_hex, adata = _make_hex_and_adata(rng)
+        lisa, fig = local_morans(adata, gdf_hex, feature="Gene0", k=4, show=False,
+                                 return_figure=True)
+        assert isinstance(lisa, Moran_Local)
+        assert isinstance(fig, Figure)
+        assert no_show == []
+        assert plt.get_fignums() == []
+
+    def test_local_morans_default_return_is_unchanged(self, rng, no_show):
+        gdf_hex, adata = _make_hex_and_adata(rng)
+        lisa = local_morans(adata, gdf_hex, feature="Gene0", k=4)
+        assert isinstance(lisa, Moran_Local)
+        assert len(no_show) == 1
+
+    def test_bivariate_show_false(self, rng, no_show):
+        import matplotlib.pyplot as plt
+
+        gdf_hex, adata = _make_hex_and_adata(rng, n_genes=2)
+        out = plot_local_bivariate_autocorrelation(
+            adata, gdf_hex, feature_1="Gene0", feature_2="Gene1", k=4, show=False,
+            return_figures=True,
+        )
+        assert len(out) == 4
+        assert set(out[3]) == {"local", "combination"}
+        assert no_show == []
+        assert plt.get_fignums() == []
