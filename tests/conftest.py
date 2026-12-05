@@ -65,3 +65,34 @@ def synthetic_adata(rng):
 
     adata = sc.AnnData(X=counts.astype(float), obs=obs, var=var)
     return adata
+
+
+@pytest.fixture
+def no_show(monkeypatch):
+    """Close all figures, count plt.show() calls; yields the call list."""
+    import matplotlib.pyplot as plt
+
+    plt.close("all")
+    calls = []
+    monkeypatch.setattr(plt, "show", lambda *a, **k: calls.append(1))
+    yield calls
+    plt.close("all")
+
+
+@pytest.fixture
+def points_with_mt_genes(rng):
+    """
+    Points over a 100x100 square with 520 genes (scanpy's QC metrics need
+    >= 500 genes for the default top-gene percentages): mouse and human
+    mitochondrial names, one name with "mt-" inside, and fillers.
+    """
+    genes = ["mt-Co1", "mt-Nd2", "MT-CO1", "Gmt-1"] + [f"Gene{i}" for i in range(516)]
+    names = np.repeat(genes, 10)
+    n = len(names)
+    xs = rng.uniform(0, 100, n)
+    ys = rng.uniform(0, 100, n)
+    return gpd.GeoDataFrame(
+        {"feature_name": names},
+        geometry=[Point(x, y) for x, y in zip(xs, ys)],
+        crs="EPSG:3857",
+    )

@@ -38,6 +38,19 @@ hs.plot_hex_feature(adata, gdf_hex, feature="Gene1")
 lisa = hs.local_morans(adata, gdf_hex, feature="Gene1")
 ```
 
+Functions that plot accept `show=False` (scripts, rendered notebooks): the
+figures are then closed instead of displayed, and can be returned, e.g.
+
+```python
+gdf_hex, adata, figs = hs.calc_hex_features(
+    gdf_points, hex_size=50, show=False, return_figures=True
+)
+lisa, fig = hs.local_morans(adata, gdf_hex, feature="Gene1", show=False, return_figure=True)
+```
+
+Mitochondrial genes are flagged with the regular expression `mt_regex`
+(default `"^[Mm][Tt]-"`: mouse `mt-Co1` and human `MT-CO1`).
+
 ## Module layout
 
 - `hexspatial.io` — loading transcript data into GeoDataFrames

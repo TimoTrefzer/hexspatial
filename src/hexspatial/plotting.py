@@ -7,7 +7,7 @@ import matplotlib.pyplot as plt
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
-from .features import extract_feature_data
+from .features import _finish_figure, extract_feature_data
 
 
 def plot_hex_feature(
@@ -18,6 +18,7 @@ def plot_hex_feature(
     title: str = "",
     figsize: tuple = (8, 6),
     ax: Optional[Axes] = None,
+    show: bool = True,
 ) -> Tuple[Figure, Axes]:
     """
     Plot a hex map colored by a gene's expression or an `adata.obs` column.
@@ -39,6 +40,10 @@ def plot_hex_feature(
         Figure size if `ax` is None.
     ax : matplotlib.axes.Axes, optional
         Axes to plot on. If None, a new figure and axes are created.
+    show : bool, default True
+        Display the figure. If False, it is not displayed: a figure created
+        here is closed (and returned); a figure passed in via `ax` is left
+        open for the caller (e.g. to fill other panels first).
 
     Returns
     -------
@@ -49,7 +54,8 @@ def plot_hex_feature(
 
     gdf_plot = gdf_hex.merge(df_features, on="hex_id", how="inner").fillna(0)
 
-    if ax is None:
+    own_fig = ax is None
+    if own_fig:
         fig, ax = plt.subplots(figsize=figsize)
     else:
         fig = ax.figure
@@ -57,7 +63,8 @@ def plot_hex_feature(
     gdf_plot.plot(column=feature, cmap=cmap, edgecolor="none", ax=ax, legend=True)
     ax.set_title(title)
 
-    plt.show()
+    if show or own_fig:
+        _finish_figure(fig, show)
 
     return fig, ax
 
@@ -70,6 +77,7 @@ def plot_hex_counts(
     cmap: str = "viridis",
     ax: Optional[Axes] = None,
     figsize: Tuple[int, int] = (8, 8),
+    show: bool = True,
 ) -> Tuple[Figure, Axes]:
     """
     Plot hexagons from a GeoDataFrame colored by a specified column.
@@ -90,6 +98,10 @@ def plot_hex_counts(
         Axes object to plot on. If None, a new figure and axes are created.
     figsize : Tuple[int, int], optional
         Figure size if ax is None (default is (8, 8)).
+    show : bool, default True
+        Display the figure. If False, it is not displayed: a figure created
+        here is closed (and returned); a figure passed in via `ax` is left
+        open for the caller.
 
     Returns
     -------
@@ -98,7 +110,8 @@ def plot_hex_counts(
     """
     gdf_filtered = gdf_hex[gdf_hex.total_points > min_total_count]
 
-    if ax is None:
+    own_fig = ax is None
+    if own_fig:
         fig, ax = plt.subplots(figsize=figsize)
     else:
         fig = ax.figure
@@ -106,6 +119,7 @@ def plot_hex_counts(
     gdf_filtered.plot(column=column, cmap=cmap, edgecolor="none", ax=ax, legend=True)
     ax.set_title(title)
 
-    plt.show()
+    if show or own_fig:
+        _finish_figure(fig, show)
 
     return fig, ax

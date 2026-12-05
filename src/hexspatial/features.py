@@ -7,8 +7,21 @@ import scanpy as sc
 from .grid import geodf_hexgrid
 
 
+def _finish_figure(fig, show: bool) -> None:
+    """Display `fig` (show=True) or close it so that Jupyter's inline
+    backend does not display it at the end of the cell (show=False). A
+    closed figure can still be saved or displayed with ``display(fig)``."""
+    if show:
+        plt.show()
+    else:
+        plt.close(fig)
+
+
 def calc_hex_totalcounts(
-    gdata: "gpd.GeoDataFrame", hex_size: float, feature_name: str = "feature_name"
+    gdata: "gpd.GeoDataFrame",
+    hex_size: float,
+    feature_name: str = "feature_name",
+    show: bool = True,
 ) -> "plt.Figure":
     """
     Plot a histogram of total transcript counts per hexagon.
@@ -26,6 +39,10 @@ def calc_hex_totalcounts(
         :func:`hexspatial.grid.geodf_hexgrid`.
     feature_name : str, default "feature_name"
         Column in `gdata` identifying the transcript/gene of each point.
+    show : bool, default True
+        Display the figure. If False, the figure is closed instead of
+        displayed (useful in scripts and rendered notebooks) and only
+        returned.
 
     Returns
     -------
@@ -43,7 +60,7 @@ def calc_hex_totalcounts(
     plt.title("Histogram of Row Sums")
     plt.xlabel("Sum of Rows")
     plt.ylabel("Frequency")
-    plt.show()
+    _finish_figure(fig, show)
 
     return fig
 
@@ -52,12 +69,14 @@ def calc_hex_features(
     gdata: "gpd.GeoDataFrame",
     hex_size: float,
     feature_name: str = "feature_name",
-    mt_regex: str = "^Mt-",
+    mt_regex: str = "^[Mm][Tt]-",
     exclude_highly_expressed: bool = False,
     gene_sets: dict = {},
     min_total_count: int = 3000,
     min_genes: int = 10,
     min_cells: int = 3,
+    show: bool = True,
+    return_figures: bool = False,
 ) -> tuple:
     """
     Build a pseudocell (hex) x gene count matrix, run QC filtering and
@@ -76,8 +95,11 @@ def calc_hex_features(
         Hexagon size (distance from center to vertex).
     feature_name : str, default "feature_name"
         Column in `gdata` identifying the gene/transcript of each point.
-    mt_regex : str, default "^Mt-"
-        Regex used to flag mitochondrial genes for QC.
+    mt_regex : str, default "^[Mm][Tt]-"
+        Regular expression (``re.search`` semantics, i.e. matched anywhere
+        unless anchored with ``^``) that flags mitochondrial genes for QC
+        (``adata.var["mt"]``, ``pct_counts_mt``). The default matches
+        mouse (``mt-Co1``) and human (``MT-CO1``) gene names.
     exclude_highly_expressed : bool, default False
         Passed to ``scanpy.pp.normalize_total``.
     gene_sets : dict, default {}
@@ -90,6 +112,11 @@ def calc_hex_features(
         Passed to ``scanpy.pp.filter_cells`` (here, "cells" are hexagons).
     min_cells : int, default 3
         Passed to ``scanpy.pp.filter_genes``.
+    show : bool, default True
+        Display the four diagnostic plots. If False, they are closed
+        instead of displayed (see `return_figures`).
+    return_figures : bool, default False
+        If True, also return the diagnostic figures as a third element.
 
     Returns
     -------
@@ -100,12 +127,17 @@ def calc_hex_features(
         Pseudocell x gene AnnData object with QC metrics, normalized
         counts, and gene-set scores. Raw counts are preserved in
         ``adata.layers["counts"]``.
+    figures : dict, only if `return_figures` is True
+        ``{"counts_before", "counts_after", "qc_before", "qc_after"}``:
+        count histograms and QC violin plots before/after filtering.
 
     Notes
     -----
-    Displays four diagnostic plots as a side effect (count histograms
-    before/after filtering, QC violin plots before/after filtering).
+    With ``show=True`` (default), displays four diagnostic plots as a side
+    effect (count histograms before/after filtering, QC violin plots
+    before/after filtering).
     """
+    figures = {}
     gdf_joined, gdf_hex = geodf_hexgrid(gdata, hex_size=hex_size)
 
     counts = gdf_joined.groupby(["hex_id", feature_name]).size().unstack(fill_value=0)
@@ -116,7 +148,8 @@ def calc_hex_features(
     plt.title("Histogram of Row Sums")
     plt.xlabel("Sum of Rows")
     plt.ylabel("Frequency")
-    plt.show()
+    figures["counts_before"] = fig
+    _finish_figure(fig, show)
 
     print(f"Number of hexagons before filtering: {counts.shape[0]}")
     counts = counts[counts.sum(axis=1) > min_total_count]
@@ -128,29 +161,38 @@ def calc_hex_features(
     plt.title("Histogram of Row Sums")
     plt.xlabel("Sum of Rows")
     plt.ylabel("Frequency")
-    plt.show()
+    figures["counts_after"] = fig
+    _finish_figure(fig, show)
 
     adata = sc.AnnData(counts, counts.index.to_frame(), counts.columns.to_frame())
 
-    adata.var["mt"] = adata.var_names.str.startswith(mt_regex)
+    # str.contains: regex search (str.startswith would match the pattern
+    # literally, so "^Mt-" flagged no gene)
+    adata.var["mt"] = adata.var_names.str.contains(mt_regex, regex=True)
     sc.pp.calculate_qc_metrics(adata, qc_vars=["mt"], inplace=True, log1p=True)
 
-    sc.pl.violin(
+    grid = sc.pl.violin(
         adata,
         ["n_genes_by_counts", "total_counts", "pct_counts_mt"],
         jitter=0.4,
         multi_panel=True,
+        show=False,
     )
+    figures["qc_before"] = grid.figure
+    _finish_figure(grid.figure, show)
 
     sc.pp.filter_cells(adata, min_genes=min_genes)
     sc.pp.filter_genes(adata, min_cells=min_cells)
 
-    sc.pl.violin(
+    grid = sc.pl.violin(
         adata,
         ["n_genes_by_counts", "total_counts", "pct_counts_mt"],
         jitter=0.4,
         multi_panel=True,
+        show=False,
     )
+    figures["qc_after"] = grid.figure
+    _finish_figure(grid.figure, show)
 
     adata.layers["counts"] = adata.X.copy()
     sc.pp.normalize_total(adata, exclude_highly_expressed=exclude_highly_expressed)
@@ -163,6 +205,8 @@ def calc_hex_features(
             ctrl_size=50,
         )
 
+    if return_figures:
+        return gdf_hex, adata, figures
     return gdf_hex, adata
 
 

@@ -6,7 +6,7 @@ from libpysal import weights
 from splot import esda as esdaplot
 from esda.moran import Moran_BV, Moran_Local_BV
 
-from .features import extract_feature_data
+from .features import _finish_figure, extract_feature_data
 
 
 def local_morans(
@@ -17,6 +17,8 @@ def local_morans(
     pval: float = 0.05,
     w_transform: str = "R",
     path: str = None,
+    show: bool = True,
+    return_figure: bool = False,
 ) -> "esda.moran.Moran_Local":
     """
     Compute local Moran's I for a single feature across the hex grid and
@@ -42,12 +44,19 @@ def local_morans(
         ``libpysal.weights.W.transform``); "R" row-standardizes.
     path : str, optional
         If given, saves the figure as a PDF to this path.
+    show : bool, default True
+        Display the cluster maps. If False, the figure is closed instead
+        of displayed (it is still saved to `path` and can be returned).
+    return_figure : bool, default False
+        If True, return ``(lisa, fig)`` instead of ``lisa``.
 
     Returns
     -------
     esda.moran.Moran_Local
         Fitted local Moran's I result. Notable attributes include
         ``.Is`` (local I values) and ``.p_sim`` (simulated p-values).
+    fig : matplotlib.figure.Figure, only if `return_figure` is True
+        The cluster map figure.
     """
     df_features = extract_feature_data(adata, feature)
 
@@ -69,10 +78,12 @@ def local_morans(
     plt.tight_layout()
 
     if path:
-        plt.savefig(path, format="pdf", bbox_inches="tight")
+        fig.savefig(path, format="pdf", bbox_inches="tight")
 
-    plt.show()
+    _finish_figure(fig, show)
 
+    if return_figure:
+        return lisa, fig
     return lisa
 
 
@@ -86,6 +97,8 @@ def plot_local_bivariate_autocorrelation(
     w_transform: str = "R",
     k: int = 8,
     path: str = None,
+    show: bool = True,
+    return_figures: bool = False,
 ) -> tuple:
     """
     Compute and plot local bivariate Moran's I between two features.
@@ -116,6 +129,11 @@ def plot_local_bivariate_autocorrelation(
         Must be less than the number of hexagons with data.
     path : str, optional
         If given, saves the combination figure as a PDF to this path.
+    show : bool, default True
+        Display the figures. If False, they are closed instead of
+        displayed (the combination figure is still saved to `path`).
+    return_figures : bool, default False
+        If True, also return the figures as a fourth element.
 
     Returns
     -------
@@ -126,6 +144,9 @@ def plot_local_bivariate_autocorrelation(
     gdf_test : gpd.GeoDataFrame
         The hex grid merged with both features' values, as used in the
         calculation.
+    figures : dict, only if `return_figures` is True
+        ``{"local", "combination"}``: the local bivariate map
+        (``Moran_Local_BV.plot``) and the combination figure.
     """
     df_features_1 = extract_feature_data(adata, feature_1)
     df_features_2 = extract_feature_data(adata, feature_2)
@@ -145,7 +166,7 @@ def plot_local_bivariate_autocorrelation(
     if feature_plot is None:
         feature_plot = feature_1
 
-    moran_loc_bv.plot(gdf_test)
+    fig_local = moran_loc_bv.plot(gdf_test).figure
 
     axes_array = moran_loc_bv.plot_combination(gdf_test, feature_plot, crit_value=pval)
 
@@ -154,6 +175,12 @@ def plot_local_bivariate_autocorrelation(
     if path:
         fig.savefig(path, format="pdf", bbox_inches="tight")
 
-    plt.show()
+    if show:
+        plt.show()
+    else:
+        plt.close(fig_local)
+        plt.close(fig)
 
+    if return_figures:
+        return moran_bv, moran_loc_bv, gdf_test, {"local": fig_local, "combination": fig}
     return moran_bv, moran_loc_bv, gdf_test

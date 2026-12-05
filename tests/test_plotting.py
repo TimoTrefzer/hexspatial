@@ -62,3 +62,38 @@ class TestPlotHexCounts:
             gdf_hex, column="total_points", title="test", min_total_count=1000
         )
         assert isinstance(fig, Figure)
+
+
+class TestShowOption:
+    def _grid(self, n):
+        return gpd.GeoDataFrame(
+            {"hex_id": range(n)},
+            geometry=gpd.points_from_xy(range(n), [0] * n).buffer(1),
+            crs="EPSG:3857",
+        )
+
+    def test_show_false_closes_own_figure(self, synthetic_adata, no_show):
+        import matplotlib.pyplot as plt
+
+        fig, ax = plot_hex_feature(synthetic_adata, self._grid(synthetic_adata.n_obs),
+                                   feature="GeneA", show=False)
+        assert isinstance(fig, Figure)
+        assert no_show == []
+        assert plt.get_fignums() == []
+
+    def test_show_false_keeps_callers_figure_open(self, synthetic_adata, no_show):
+        import matplotlib.pyplot as plt
+
+        fig_in, ax_in = plt.subplots()
+        plot_hex_feature(synthetic_adata, self._grid(synthetic_adata.n_obs), feature="GeneA",
+                         ax=ax_in, show=False)
+        assert no_show == []
+        assert fig_in.number in plt.get_fignums()
+
+    def test_plot_hex_counts_show_false(self, no_show):
+        import matplotlib.pyplot as plt
+
+        g = self._grid(5).assign(total_points=[10, 2000, 3000, 4000, 5000])
+        fig, ax = plot_hex_counts(g, "total_points", "t", show=False)
+        assert no_show == []
+        assert plt.get_fignums() == []
